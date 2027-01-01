@@ -58,8 +58,10 @@ struct App {
     Screen screen{Screen::Menu};
     std::string host{"127.0.0.1"};
     std::string playerName{"Player"};
+    std::string placeId{"parkour-main"};
     bool editingHost{false};
     bool editingName{false};
+    bool editingPlace{false};
     std::string status{"Choose a mode to begin."};
     bool online{false};
     bool connected{false};
@@ -225,8 +227,15 @@ void processNetwork(App& app) {
             std::string place;
             std::size_t players = 0, capacity = 0;
             input >> app.playerId >> place >> players >> capacity;
-            app.connected = app.playerId != 0;
-            app.status = app.connected ? "Online: " + place : "Server handshake failed.";
+            if (place != app.placeId) {
+                disconnect(app);
+                app.status = "Wrong Place server. Expected: " + app.placeId;
+                app.screen = Screen::Paused;
+                EnableCursor();
+            } else {
+                app.connected = app.playerId != 0;
+                app.status = app.connected ? "Online: " + place : "Server handshake failed.";
+            }
         } else if (first == "STATE") {
             RemotePlayer remote;
             input >> remote.id >> remote.position.x >> remote.position.y
@@ -302,35 +311,45 @@ void drawMenu(App& app) {
 
     const Rectangle hostBox{74, 240, 360, 42};
     const Rectangle nameBox{74, 300, 360, 42};
+    const Rectangle placeBox{74, 360, 360, 42};
     DrawText("SERVER ADDRESS", 74, 220, 12, Color{160, 175, 198, 255});
     DrawRectangleRounded(hostBox, 0.12F, 6, app.editingHost ? Color{39, 54, 77, 255} : Color{27, 38, 57, 255});
     DrawText(app.host.c_str(), 88, 252, 18, RAYWHITE);
     DrawText("PLAYER NAME", 74, 282, 12, Color{160, 175, 198, 255});
     DrawRectangleRounded(nameBox, 0.12F, 6, app.editingName ? Color{39, 54, 77, 255} : Color{27, 38, 57, 255});
     DrawText(app.playerName.c_str(), 88, 312, 18, RAYWHITE);
+    DrawText("PLACE ID", 74, 342, 12, Color{160, 175, 198, 255});
+    DrawRectangleRounded(placeBox, 0.12F, 6, app.editingPlace
+        ? Color{39, 54, 77, 255} : Color{27, 38, 57, 255});
+    DrawText(app.placeId.c_str(), 88, 372, 18, RAYWHITE);
 
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         const Vector2 mouse = GetMousePosition();
         app.editingHost = CheckCollisionPointRec(mouse, hostBox);
         app.editingName = CheckCollisionPointRec(mouse, nameBox);
+        app.editingPlace = CheckCollisionPointRec(mouse, placeBox);
     }
-    if (app.editingHost || app.editingName) {
+    if (app.editingHost || app.editingName || app.editingPlace) {
         int key = GetCharPressed();
         while (key > 0) {
-            std::string& value = app.editingHost ? app.host : app.playerName;
-            if (key >= 32 && key <= 126 && value.size() < (app.editingHost ? 80U : 24U)) {
+            std::string& value = app.editingHost ? app.host :
+                (app.editingName ? app.playerName : app.placeId);
+            const std::size_t limit = app.editingHost ? 80U :
+                (app.editingName ? 24U : 64U);
+            if (key >= 32 && key <= 126 && value.size() < limit) {
                 value.push_back(static_cast<char>(key));
             }
             key = GetCharPressed();
         }
         if (IsKeyPressed(KEY_BACKSPACE)) {
-            std::string& value = app.editingHost ? app.host : app.playerName;
+            std::string& value = app.editingHost ? app.host :
+                (app.editingName ? app.playerName : app.placeId);
             if (!value.empty()) value.pop_back();
         }
     }
 
-    if (button(Rectangle{74, 380, 360, 54}, "PLAY LOCAL")) beginLocalGame(app);
-    if (button(Rectangle{74, 448, 360, 54}, "JOIN SERVER", Color{34, 105, 85, 255})) beginOnlineGame(app);
+    if (button(Rectangle{74, 430, 360, 54}, "PLAY LOCAL")) beginLocalGame(app);
+    if (button(Rectangle{74, 498, 360, 54}, "JOIN SERVER", Color{34, 105, 85, 255})) beginOnlineGame(app);
     DrawText(app.status.c_str(), 74, height - 52, 16, Color{180, 195, 216, 255});
     DrawText("Dedicated server TCP port: 27015", 74, height - 28, 12, Color{115, 135, 165, 255});
 }
