@@ -30,6 +30,7 @@
     #include <netdb.h>
     #include <netinet/in.h>
     #include <sys/socket.h>
+    #include <sys/select.h>
     #include <unistd.h>
     using Socket = int;
     constexpr Socket kInvalidSocket = -1;
@@ -378,6 +379,21 @@ int main(int argc, char** argv) {
 
     std::vector<std::thread> workers;
     while (g_running.load()) {
+        fd_set readable;
+        FD_ZERO(&readable);
+        FD_SET(listener, &readable);
+        timeval waitTime{0, 250000};
+#ifdef _WIN32
+        const int ready = select(0, &readable, nullptr, nullptr, &waitTime);
+#else
+        const int ready = select(listener + 1, &readable, nullptr, nullptr, &waitTime);
+#endif
+        if (ready == 0) continue;
+        if (ready < 0) {
+            if (!g_running.load()) break;
+            continue;
+        }
+
         sockaddr_storage peerAddress{};
 #ifdef _WIN32
         int peerLength = sizeof(peerAddress);
