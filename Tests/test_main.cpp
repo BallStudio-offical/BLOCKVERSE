@@ -6,6 +6,7 @@
 #include "blockverse/math/Vec3.hpp"
 #include "blockverse/scene/Camera.hpp"
 #include "blockverse/scene/Component.hpp"
+#include "blockverse/scene/ComponentRegistry.hpp"
 #include "blockverse/scene/Scene.hpp"
 #include "blockverse/scene/SceneSerializer.hpp"
 
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <numbers>
 #include <sstream>
 #include <stdexcept>
@@ -24,8 +26,72 @@ int failures = 0;
 
 class HealthComponent final : public blockverse::Component {
 public:
-    explicit HealthComponent(int initialHealth) : value(initialHealth) {}
+    explicit HealthComponent(int initialHealth = 0) : value(initialHealth) {}
+
+    [[nodiscard]] std::string_view typeId() const noexcept override {
+        return "test.health";
+    }
+
+    [[nodiscard]] bool serialize(std::ostream& output,
+                                 std::string* error = nullptr) const override {
+        output << value;
+        if (!output) {
+            if (error != nullptr) {
+                *error = "Unable to write health value.";
+            }
+            return false;
+        }
+        if (error != nullptr) {
+            error->clear();
+        }
+        return true;
+    }
+
+    [[nodiscard]] bool deserialize(std::istream& input,
+                                   std::string* error = nullptr) override {
+        int loadedValue = 0;
+        if (!(input >> loadedValue) || loadedValue < 0) {
+            if (error != nullptr) {
+                *error = "Health value must be a non-negative integer.";
+            }
+            return false;
+        }
+        value = loadedValue;
+        if (error != nullptr) {
+            error->clear();
+        }
+        return true;
+    }
+
     int value;
+};
+
+class UnregisteredComponent final : public blockverse::Component {
+public:
+    [[nodiscard]] std::string_view typeId() const noexcept override {
+        return "test.unregistered";
+    }
+
+    [[nodiscard]] bool serialize(std::ostream& output,
+                                 std::string* error = nullptr) const override {
+        output << "test";
+        if (!output && error != nullptr) {
+            *error = "Unable to write test payload.";
+        }
+        return static_cast<bool>(output);
+    }
+
+    [[nodiscard]] bool deserialize(std::istream& input,
+                                   std::string* error = nullptr) override {
+        std::string value;
+        if (!(input >> value) || value != "test") {
+            if (error != nullptr) {
+                *error = "Unexpected test component payload.";
+            }
+            return false;
+        }
+        return true;
+    }
 };
 
 bool near(float lhs, float rhs, float epsilon = 0.0001F) {
@@ -123,6 +189,15 @@ int main() {
     }
     expect(negativeDeltaRejected, "Fixed-step clock rejects negative frame time");
 
+    std::string registryError;
+    ComponentRegistry& componentRegistry = ComponentRegistry::instance();
+    expect(componentRegistry.registerType(
+               "test.health", [] { return std::make_unique<HealthComponent>(); }, &registryError),
+           "Component registry accepts a valid factory");
+    expect(!componentRegistry.registerType(
+               "test.health", [] { return std::make_unique<HealthComponent>(); }, &registryError),
+           "Component registry rejects duplicate type IDs");
+
     Scene scene{"Test Scene"};
     Entity& first = scene.createEntity("First");
     const EntityId firstId = first.id();
@@ -159,11 +234,14 @@ int main() {
     savedEntity.transform().position = {1.25F, -2.5F, 3.75F};
     savedEntity.transform().rotation = {0.1F, 0.2F, 0.3F};
     savedEntity.transform().scale = {2.0F, 3.0F, 4.0F};
+    savedEntity.addComponent<HealthComponent>(73);
 
     std::stringstream serialized;
     std::string serializationError;
     expect(SceneSerializer::save(source, serialized, &serializationError),
-           "Scene serializer saves a scene");
+           "Scene serializer saves a scene with components");
+    expect(serialized.str().find("BLOCKVERSE_SCENE 2") == 0,
+           "Scene serializer writes format version 2");
 
     Scene restored{"Before Load"};
     expect(SceneSerializer::load(restored, serialized, &serializationError),
@@ -181,18 +259,45 @@ int main() {
     expect(restoredEntity != nullptr &&
                restoredEntity->transform().scale == Vec3{2.0F, 3.0F, 4.0F},
            "Scene serializer preserves scale");
+    expect(restoredEntity != nullptr && restoredEntity->componentCount() == 1,
+           "Scene serializer restores component count");
+    expect(restoredEntity != nullptr &&
+               restoredEntity->getComponent<HealthComponent>() != nullptr &&
+               restoredEntity->getComponent<HealthComponent>()->value == 73,
+           "Scene serializer restores typed component data");
     Entity& nextEntity = restored.createEntity("After Load");
     expect(nextEntity.id() > savedId, "Scene serializer restores the next entity ID");
 
+    std::stringstream versionOne{
+        "BLOCKVERSE_SCENE 1\nSCENE \"Legacy World\"\n"
+        "ENTITY 4 1 \"Old Player\"\n"
+        "TRANSFORM 0 1 0 0 0 0 1 1 1\nEND_ENTITY\nEND_SCENE\n"};
+    Scene legacyScene{"Legacy"};
+    expect(SceneSerializer::load(legacyScene, versionOne, &serializationError),
+           "Scene serializer remains compatible with version 1 files");
+    expect(legacyScene.name() == "Legacy World" && legacyScene.entityCount() == 1,
+           "Version 1 scene data remains readable");
+
     Scene unsupported{"Unsupported"};
-    unsupported.createEntity("With Component").addComponent<HealthComponent>(50);
+    unsupported.createEntity("With Component").addComponent<UnregisteredComponent>();
     std::stringstream unsupportedOutput;
     expect(!SceneSerializer::save(unsupported, unsupportedOutput, &serializationError),
-           "Scene serializer refuses unsupported component data");
+           "Scene serializer rejects unregistered component types");
+    expect(unsupportedOutput.str().empty(),
+           "Failed component serialization does not write partial scene data");
+
+    std::stringstream unknownComponent{
+        "BLOCKVERSE_SCENE 2\nSCENE \"Unknown\"\n"
+        "ENTITY 1 1 \"Entity\"\nTRANSFORM 0 0 0 0 0 0 1 1 1\n"
+        "COMPONENT \"test.missing\" \"42\"\nEND_ENTITY\nEND_SCENE\n"};
+    const std::string preservedName = restored.name();
+    expect(!SceneSerializer::load(restored, unknownComponent, &serializationError),
+           "Scene serializer rejects unknown component types");
+    expect(restored.name() == preservedName,
+           "Unknown components do not partially replace the loaded scene");
 
     std::stringstream malformed{
         "BLOCKVERSE_SCENE 1\nSCENE \"Broken\"\nENTITY 7 1 \"Bad\"\nTRANSFORM invalid\n"};
-    const std::string preservedName = restored.name();
     expect(!SceneSerializer::load(restored, malformed, &serializationError),
            "Scene serializer rejects malformed input");
     expect(restored.name() == preservedName,
