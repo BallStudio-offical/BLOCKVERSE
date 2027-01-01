@@ -434,11 +434,16 @@ int main(int argc, char** argv) {
             }
 
             std::istringstream request(line);
-            std::string protocol, command, name;
-            request >> protocol >> command >> name;
+            std::string protocol, command, requestedPlace, name;
+            request >> protocol >> command >> requestedPlace >> name;
             if (protocol != "BLOCKVERSE/1" || command != "HELLO" ||
                 !validPlayerName(name)) {
-                sendAll(client, "ERROR expected_BLOCKVERSE_1_HELLO_name\n");
+                sendAll(client, "ERROR expected_BLOCKVERSE_1_HELLO_place_name\n");
+                removeClient(client);
+                return;
+            }
+            if (requestedPlace != config.placeId) {
+                sendAll(client, "ERROR wrong_place\n");
                 removeClient(client);
                 return;
             }
