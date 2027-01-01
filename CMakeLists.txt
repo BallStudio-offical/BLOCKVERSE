@@ -148,6 +148,18 @@ if(BLOCKVERSE_BUILD_TESTS)
 
         if(BLOCKVERSE_BUILD_SERVER)
             add_test(NAME blockverse_server_help COMMAND blockverse_server --help)
+
+            find_package(Python3 COMPONENTS Interpreter QUIET)
+            if(Python3_Interpreter_FOUND)
+                add_test(
+                    NAME blockverse_server_integration
+                    COMMAND ${Python3_EXECUTABLE}
+                        ${CMAKE_CURRENT_SOURCE_DIR}/Tests/server_integration_test.py
+                        $<TARGET_FILE:blockverse_server>
+                        ${CMAKE_CURRENT_SOURCE_DIR}/Projects/StarterWorld.bvxscene
+                )
+                set_tests_properties(blockverse_server_integration PROPERTIES TIMEOUT 25)
+            endif()
         endif()
     endif()
 endif()
