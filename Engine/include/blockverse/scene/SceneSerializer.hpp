@@ -8,8 +8,8 @@ class Scene;
 
 class SceneSerializer final {
 public:
-    // The current scene format stores names, active state, IDs and transforms.
-    // Components are rejected until their own serialization contract is defined.
+    // Version 2 stores registered component payloads as quoted text.
+    // Version 1 remains readable for scenes created by earlier BLOCKVERSE builds.
     [[nodiscard]] static bool save(
         const Scene& scene, std::ostream& output, std::string* error = nullptr);
 
