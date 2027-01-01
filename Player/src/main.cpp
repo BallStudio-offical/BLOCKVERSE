@@ -405,6 +405,9 @@ int main(int argc, char** argv) {
     if (!IsWindowReady()) return 5;
     SetTargetFPS(120);
     SetExitKey(KEY_NULL);
+    // Keep the OS cursor free in the main menu. Do not repeatedly toggle
+    // cursor mode every frame: that can cause cursor recentering/jitter.
+    EnableCursor();
 
     App app;
     Camera3D camera{};
@@ -464,8 +467,6 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-        } else if (app.screen == Screen::Menu) {
-            EnableCursor();
         }
 
         const float cameraDistance = 6.0F;
