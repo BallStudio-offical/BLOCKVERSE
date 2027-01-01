@@ -60,6 +60,7 @@ jobs:
           Copy-Item "build/Release/blockverse_player.exe" "$packageDir/"
           Copy-Item "build/Release/blockverse_studio.exe" "$packageDir/"
           Copy-Item "README.md" "$packageDir/"
+          Copy-Item "START_SERVER.bat" "$packageDir/"
           Copy-Item "Projects/StarterWorld.bvxscene" "$packageDir/"
           @"
           BLOCKVERSE Windows x64
