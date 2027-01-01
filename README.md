@@ -127,7 +127,7 @@ Viewer загружает объекты из файла сцены и пока�
 
 ## Dedicated Server (первый сетевой этап)
 
-Сервер собирается отдельно от графического Viewer и не открывает окно:
+Сервер собирается отдельно от графического Viewer и не открывает окно. В Windows-пакете можно запустить `START_SERVER.bat` двойным щелчком — он поднимет пример Place `parkour-main` на TCP-порту 27015:
 
 ```powershell
 .\build\Release\blockverse_server.exe --place-id parkour-main --scene Projects\StarterWorld.bvxscene --port 27015 --max-players 12
