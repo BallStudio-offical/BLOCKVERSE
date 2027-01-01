@@ -47,3 +47,61 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package Windows x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $packageDir = "dist/BLOCKVERSE"
+          New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+          Copy-Item "build/Release/blockverse_viewer.exe" "$packageDir/"
+          Copy-Item "build/Release/blockverse_client.exe" "$packageDir/"
+          Copy-Item "README.md" "$packageDir/"
+          Copy-Item "Projects/StarterWorld.bvxscene" "$packageDir/"
+          @"
+          BLOCKVERSE Windows x64
+
+          Run blockverse_viewer.exe to open the 3D viewer.
+          Run blockverse_viewer.exe --load StarterWorld.bvxscene to open the included scene.
+          Run blockverse_client.exe --help for console client options.
+
+          The viewer requires a Windows desktop session with graphics support.
+          "@ | Set-Content "$packageDir/START_HERE.txt"
+          Compress-Archive -Path "$packageDir/*" -DestinationPath "dist/BLOCKVERSE-Windows-x64.zip" -Force
+
+      - name: Upload Windows package
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLOCKVERSE-Windows-x64
+          path: dist/BLOCKVERSE-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Package Linux x64
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist/BLOCKVERSE
+          cp build/blockverse_viewer dist/BLOCKVERSE/
+          cp build/blockverse_client dist/BLOCKVERSE/
+          cp README.md dist/BLOCKVERSE/
+          cp Projects/StarterWorld.bvxscene dist/BLOCKVERSE/
+          cat > dist/BLOCKVERSE/START_HERE.txt <<'EOF'
+          BLOCKVERSE Linux x64
+
+          Run ./blockverse_viewer to open the 3D viewer.
+          Run ./blockverse_viewer --load StarterWorld.bvxscene to open the included scene.
+          Run ./blockverse_client --help for console client options.
+
+          The viewer requires a desktop session and system graphics libraries.
+          EOF
+          tar -czf dist/BLOCKVERSE-Linux-x64.tar.gz -C dist BLOCKVERSE
+
+      - name: Upload Linux package
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BLOCKVERSE-Linux-x64
+          path: dist/BLOCKVERSE-Linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
