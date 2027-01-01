@@ -16,11 +16,13 @@
 - [x] Камера с view- и perspective-матрицами.
 - [x] Модельная матрица для Transform.
 - [x] Фиксированный шаг времени с ограничением скачков и догоняющих шагов.
+- [x] Project-scoped AssetManager для безопасного поиска и чтения файлов.
 - [x] Версионированное сохранение и загрузка сцен (сущности и Transform).
 - [x] Клиентские команды --load и --save.
 - [x] Стартовый мир Projects/StarterWorld.bvxscene.
 - [x] Автоматическая сборка и тесты через GitHub Actions (Ubuntu и Windows).
 - [ ] Сериализация пользовательских компонентов.
+- [ ] Импорт и кеширование текстур/моделей.
 - [ ] Графический backend и окно приложения.
 - [ ] Рендеринг 3D-сцен.
 - [ ] Физика.
@@ -69,6 +71,19 @@ ctest --test-dir build -C Release --output-on-failure
 На Windows исполняемый файл находится, например, в build/Release/blockverse_client.exe.
 
 Команда --help выводит список параметров. Клиент пока консольный: 3D-окно и визуальный рендерер ещё не реализованы.
+
+## Использование ресурсов в C++
+
+```cpp
+#include "blockverse/assets/AssetManager.hpp"
+
+blockverse::AssetManager assets{"Projects/MyGame"};
+const auto textureBytes = assets.readBinary("assets/textures/ground.png");
+
+if (!textureBytes) {
+    // Обработать ошибку загрузки ресурса.
+}
+```
 
 ## Структура
 
