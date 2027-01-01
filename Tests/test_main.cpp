@@ -372,20 +372,20 @@ int main() {
     MatchmakingPreferences regionPreference;
     regionPreference.preferredRegion = "eu";
     const MatchmakingResult regionalMatch =
-        Matchmaker::choose("obby", publicServers, regionPreference);
+        Matchmaker::choose("parkour-main", publicServers, regionPreference);
     expect(regionalMatch.server && regionalMatch.server->id == "eu-2",
            "Matchmaker prioritizes preferred region before latency");
     MatchmakingPreferences populatedPreference;
     populatedPreference.strategy = ServerSelectionStrategy::MostPlayers;
     populatedPreference.preferredRegion = "eu";
     const MatchmakingResult populatedMatch =
-        Matchmaker::choose("obby", publicServers, populatedPreference);
+        Matchmaker::choose("parkour-main", publicServers, populatedPreference);
     expect(populatedMatch.server && populatedMatch.server->id == "eu-2",
            "Matchmaker supports most-populated server strategy");
     MatchmakingPreferences pingLimit;
     pingLimit.maximumPingMs = 10;
     const MatchmakingResult noLowPingMatch =
-        Matchmaker::choose("obby", publicServers, pingLimit);
+        Matchmaker::choose("parkour-main", publicServers, pingLimit);
     expect(noLowPingMatch.action == MatchmakingResult::Action::CreateNew &&
                !noLowPingMatch.server,
            "Matchmaker requests a new instance when every eligible server exceeds ping limit");
@@ -393,8 +393,11 @@ int main() {
                MatchmakingResult::Action::CreateNew,
            "Matchmaker requests a new instance when a place has no servers");
 
-    expect(Matchmaker::choose("prison-escape", publicServers).action ==
-               MatchmakingResult::Action::CreateNew,
+    const MatchmakingResult isolatedPlaceMatch =
+        Matchmaker::choose("parkour-main", publicServers);
+    expect(isolatedPlaceMatch.server &&
+               isolatedPlaceMatch.server->placeId == "parkour-main" &&
+               isolatedPlaceMatch.server->id != "other-place",
            "A place never joins another place's servers, even inside the same experience");
     expect(hasPlatformAdminPrivileges(PermissionRole::PlatformAdmin) &&
                !hasPlatformAdminPrivileges(PermissionRole::Player),
