@@ -17,6 +17,7 @@ option(BLOCKVERSE_BUILD_TESTS "Build BLOCKVERSE tests" ON)
 add_library(blockverse_engine
     Engine/src/Assets/AssetManager.cpp
     Engine/src/Core/Logger.cpp
+    Engine/src/Network/Matchmaker.cpp
     Engine/src/Scene/ComponentRegistry.cpp
     Engine/src/Scene/Scene.cpp
     Engine/src/Scene/SceneSerializer.cpp
