@@ -12,6 +12,7 @@ option(BLOCKVERSE_BUILD_TESTS "Build BLOCKVERSE tests" ON)
 add_library(blockverse_engine
     Engine/src/Core/Logger.cpp
     Engine/src/Scene/Scene.cpp
+    Engine/src/Scene/SceneSerializer.cpp
 )
 
 add_library(BLOCKVERSE::Engine ALIAS blockverse_engine)
