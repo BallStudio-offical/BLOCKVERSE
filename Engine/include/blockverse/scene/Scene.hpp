@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace blockverse {
+class SceneSerializer;
 
 class Scene final {
 public:
@@ -26,9 +27,10 @@ public:
     void clear() noexcept;
 
 private:
+    friend class SceneSerializer;
+
     std::string name_;
     EntityId nextEntityId_{1};
     std::vector<Entity> entities_;
 };
-
 } // namespace blockverse
