@@ -35,10 +35,10 @@ Use `--help` to print the command-line help.
 The initial transport is TCP with newline-delimited UTF-8/ASCII control messages. A client starts with:
 
 ```text
-BLOCKVERSE/1 HELLO PlayerName
+BLOCKVERSE/1 HELLO <place-id> PlayerName
 ```
 
-Names are limited to 24 ASCII letters, digits, underscores, and hyphens.
+The requested Place ID must exactly match the server process Place ID. A mismatch is rejected before the client is admitted. Names are limited to 24 ASCII letters, digits, underscores, and hyphens.
 
 On success the server responds:
 
