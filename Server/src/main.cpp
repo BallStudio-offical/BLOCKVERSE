@@ -119,8 +119,6 @@ void removeClient(const std::shared_ptr<Client>& client) {
 #else
             shutdown(client->socket, SHUT_RDWR);
 #endif
-            closeSocket(client->socket);
-            client->socket = kInvalidSocket;
         }
     }
 
@@ -443,6 +441,14 @@ int main(int argc, char** argv) {
                 return;
             }
             client->name = name;
+#ifdef _WIN32
+            const DWORD noTimeout = 0;
+            setsockopt(client->socket, SOL_SOCKET, SO_RCVTIMEO,
+                       reinterpret_cast<const char*>(&noTimeout), sizeof(noTimeout));
+#else
+            timeval noTimeout{0, 0};
+            setsockopt(client->socket, SOL_SOCKET, SO_RCVTIMEO, &noTimeout, sizeof(noTimeout));
+#endif
             clientLoop(client, config);
         });
     }
