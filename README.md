@@ -12,16 +12,16 @@
 - [x] Переносимое ядро без обязательных сторонних библиотек.
 - [x] Сцены, сущности и трансформации.
 - [x] Базовая компонентная система сущностей.
+- [x] Регистрация типов компонентов и сериализация пользовательских payload.
+- [x] Формат сцен версии 2 с обратной совместимостью чтения версии 1.
 - [x] Начальная 3D-математика: Vec2, Vec3, Vec4, Quaternion и Mat4.
 - [x] Камера с view- и perspective-матрицами.
 - [x] Модельная матрица для Transform.
 - [x] Фиксированный шаг времени с ограничением скачков и догоняющих шагов.
 - [x] Project-scoped AssetManager для безопасного поиска и чтения файлов.
-- [x] Версионированное сохранение и загрузка сцен (сущности и Transform).
 - [x] Клиентские команды --load и --save.
 - [x] Стартовый мир Projects/StarterWorld.bvxscene.
 - [x] Автоматическая сборка и тесты через GitHub Actions (Ubuntu и Windows).
-- [ ] Сериализация пользовательских компонентов.
 - [ ] Импорт и кеширование текстур/моделей.
 - [ ] Графический backend и окно приложения.
 - [ ] Рендеринг 3D-сцен.
@@ -84,6 +84,42 @@ if (!textureBytes) {
     // Обработать ошибку загрузки ресурса.
 }
 ```
+
+## Пользовательские компоненты
+
+Компоненты регистрируются в начале работы приложения. Каждый компонент должен предоставлять стабильный идентификатор типа и методы сериализации:
+
+```cpp
+#include "blockverse/scene/Component.hpp"
+#include "blockverse/scene/ComponentRegistry.hpp"
+
+#include <istream>
+#include <memory>
+#include <ostream>
+#include <string>
+#include <string_view>
+
+class HealthComponent final : public blockverse::Component {
+public:
+    std::string_view typeId() const noexcept override { return "game.health"; }
+
+    bool serialize(std::ostream& out, std::string* error) const override {
+        out << health;
+        return static_cast<bool>(out);
+    }
+
+    bool deserialize(std::istream& in, std::string* error) override {
+        return static_cast<bool>(in >> health);
+    }
+
+    int health{100};
+};
+
+blockverse::ComponentRegistry::instance().registerType(
+    "game.health", [] { return std::make_unique<HealthComponent>(); });
+```
+
+Формат сцены версии 2 сохраняет payload зарегистрированных компонентов. Старые сцены версии 1 продолжают загружаться.
 
 ## Структура
 
