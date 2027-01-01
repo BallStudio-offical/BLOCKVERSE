@@ -14,6 +14,7 @@ option(BLOCKVERSE_BUILD_CLIENT "Build the BLOCKVERSE command-line client" ON)
 option(BLOCKVERSE_BUILD_VIEWER "Build the interactive 3D viewer" ON)
 option(BLOCKVERSE_BUILD_SERVER "Build the headless dedicated server" ON)
 option(BLOCKVERSE_BUILD_PLAYER "Build the standalone game player" ON)
+option(BLOCKVERSE_BUILD_STUDIO "Build the standalone world editor" ON)
 option(BLOCKVERSE_BUILD_TESTS "Build BLOCKVERSE tests" ON)
 
 add_library(blockverse_engine
@@ -59,7 +60,7 @@ if(BLOCKVERSE_BUILD_SERVER)
     endif()
 endif()
 
-if(BLOCKVERSE_BUILD_VIEWER OR BLOCKVERSE_BUILD_PLAYER)
+if(BLOCKVERSE_BUILD_VIEWER OR BLOCKVERSE_BUILD_PLAYER OR BLOCKVERSE_BUILD_STUDIO)
     include(FetchContent)
 
     # raylib is pinned to a known release so the rendering backend is reproducible.
@@ -99,6 +100,15 @@ if(BLOCKVERSE_BUILD_VIEWER OR BLOCKVERSE_BUILD_PLAYER)
             VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
     endif()
+
+    if(BLOCKVERSE_BUILD_STUDIO)
+        add_executable(blockverse_studio Studio/src/main.cpp)
+        target_link_libraries(blockverse_studio PRIVATE BLOCKVERSE::Engine raylib)
+        target_compile_features(blockverse_studio PRIVATE cxx_std_20)
+        set_target_properties(blockverse_studio PROPERTIES
+            VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+    endif()
 endif()
 
 if(BLOCKVERSE_BUILD_TESTS)
@@ -130,6 +140,10 @@ if(BLOCKVERSE_BUILD_TESTS)
 
         if(BLOCKVERSE_BUILD_PLAYER)
             add_test(NAME blockverse_player_help COMMAND blockverse_player --help)
+        endif()
+
+        if(BLOCKVERSE_BUILD_STUDIO)
+            add_test(NAME blockverse_studio_help COMMAND blockverse_studio --help)
         endif()
 
         if(BLOCKVERSE_BUILD_SERVER)
