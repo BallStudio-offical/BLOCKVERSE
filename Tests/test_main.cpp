@@ -1,3 +1,4 @@
+#include "blockverse/assets/AssetManager.hpp"
 #include "blockverse/core/FixedStepClock.hpp"
 #include "blockverse/math/Mat4.hpp"
 #include "blockverse/math/Quaternion.hpp"
@@ -10,6 +11,8 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <numbers>
 #include <sstream>
@@ -194,6 +197,56 @@ int main() {
            "Scene serializer rejects malformed input");
     expect(restored.name() == preservedName,
            "Failed scene loading leaves the destination unchanged");
+
+    const std::filesystem::path assetRoot =
+        std::filesystem::temp_directory_path() / "blockverse_assetmanager_tests";
+    std::error_code filesystemError;
+    std::filesystem::remove_all(assetRoot, filesystemError);
+    std::filesystem::create_directories(assetRoot / "assets" / "textures", filesystemError);
+    expect(!filesystemError, "Asset tests create a temporary project");
+
+    if (!filesystemError) {
+        {
+            std::ofstream textFile{assetRoot / "assets" / "textures" / "example.txt"};
+            textFile << "BLOCKVERSE asset";
+        }
+        {
+            std::ofstream binaryFile{
+                assetRoot / "assets" / "textures" / "payload.bin", std::ios::binary};
+            const char payload[] = {'A', '\0', 'B'};
+            binaryFile.write(payload, static_cast<std::streamsize>(sizeof(payload)));
+        }
+
+        AssetManager assets{assetRoot};
+        const auto resolved = assets.resolve("assets/textures/example.txt", &serializationError);
+        expect(resolved.has_value(), "Asset manager resolves a project-relative file");
+
+        const auto textAsset = assets.readText("assets/textures/example.txt", &serializationError);
+        expect(textAsset.has_value() && *textAsset == "BLOCKVERSE asset",
+               "Asset manager reads a text asset");
+
+        const auto binaryAsset = assets.readBinary("assets/textures/payload.bin", &serializationError);
+        expect(binaryAsset.has_value() && binaryAsset->size() == 3,
+               "Asset manager reads binary asset bytes");
+        expect(binaryAsset.has_value() &&
+                   (*binaryAsset)[1] == std::byte{0},
+               "Asset manager preserves embedded zero bytes");
+
+        expect(!assets.resolve("../outside.txt", &serializationError).has_value(),
+               "Asset manager rejects traversal outside the project");
+        expect(!assets.resolve((assetRoot / "assets" / "textures" / "example.txt").string(),
+                               &serializationError).has_value(),
+               "Asset manager rejects absolute paths");
+        expect(!assets.resolve("missing.asset", &serializationError).has_value(),
+               "Asset manager reports missing assets");
+
+        const std::string invalidPath{"bad\0path", 8};
+        expect(!assets.resolve(invalidPath, &serializationError).has_value(),
+               "Asset manager rejects embedded null characters");
+    }
+
+    std::filesystem::remove_all(assetRoot, filesystemError);
+    expect(!filesystemError, "Asset tests clean up their temporary project");
 
     if (failures != 0) {
         std::cerr << failures << " test(s) failed.\n";
