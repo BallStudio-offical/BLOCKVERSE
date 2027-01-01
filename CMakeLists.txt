@@ -12,6 +12,7 @@ project(BLOCKVERSE
 
 option(BLOCKVERSE_BUILD_CLIENT "Build the BLOCKVERSE command-line client" ON)
 option(BLOCKVERSE_BUILD_VIEWER "Build the interactive 3D viewer" ON)
+option(BLOCKVERSE_BUILD_SERVER "Build the headless dedicated server" ON)
 option(BLOCKVERSE_BUILD_TESTS "Build BLOCKVERSE tests" ON)
 
 add_library(blockverse_engine
@@ -46,6 +47,15 @@ if(BLOCKVERSE_BUILD_CLIENT)
     add_executable(blockverse_client Client/src/main.cpp)
     target_link_libraries(blockverse_client PRIVATE BLOCKVERSE::Engine)
     target_compile_features(blockverse_client PRIVATE cxx_std_20)
+endif()
+
+if(BLOCKVERSE_BUILD_SERVER)
+    add_executable(blockverse_server Server/src/main.cpp)
+    target_link_libraries(blockverse_server PRIVATE BLOCKVERSE::Engine)
+    target_compile_features(blockverse_server PRIVATE cxx_std_20)
+    if(WIN32)
+        target_link_libraries(blockverse_server PRIVATE ws2_32)
+    endif()
 endif()
 
 if(BLOCKVERSE_BUILD_VIEWER)
@@ -101,6 +111,10 @@ if(BLOCKVERSE_BUILD_TESTS)
 
         if(BLOCKVERSE_BUILD_VIEWER)
             add_test(NAME blockverse_viewer_help COMMAND blockverse_viewer --help)
+        endif()
+
+        if(BLOCKVERSE_BUILD_SERVER)
+            add_test(NAME blockverse_server_help COMMAND blockverse_server --help)
         endif()
     endif()
 endif()
