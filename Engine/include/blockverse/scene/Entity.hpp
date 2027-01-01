@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,6 +34,15 @@ public:
     T& addComponent(Args&&... args) {
         auto component = std::make_unique<T>(std::forward<Args>(args)...);
         T& result = *component;
+        components_.push_back(std::move(component));
+        return result;
+    }
+
+    Component& addComponent(std::unique_ptr<Component> component) {
+        if (!component) {
+            throw std::invalid_argument("Cannot attach a null component.");
+        }
+        Component& result = *component;
         components_.push_back(std::move(component));
         return result;
     }
@@ -77,6 +87,10 @@ public:
 
     [[nodiscard]] std::size_t componentCount() const noexcept {
         return components_.size();
+    }
+
+    [[nodiscard]] const std::vector<std::unique_ptr<Component>>& components() const noexcept {
+        return components_;
     }
 
 private:
