@@ -5,7 +5,7 @@
 namespace blockverse::network {
 
 MatchmakingResult Matchmaker::choose(
-    std::string_view gameId,
+    std::string_view placeId,
     const std::vector<PublicServer>& servers,
     const MatchmakingPreferences& preferences) {
 
@@ -15,7 +15,7 @@ MatchmakingResult Matchmaker::choose(
     for (const PublicServer& server : servers) {
         // Product rule: a public instance is joinable only after at least
         // one player has joined, and while it still has a free slot.
-        if (server.gameId != gameId || server.players < 1 ||
+        if (server.placeId != placeId || server.players < 1 ||
             server.maxPlayers == 0 || server.players >= server.maxPlayers ||
             !server.acceptingPlayers) {
             continue;
