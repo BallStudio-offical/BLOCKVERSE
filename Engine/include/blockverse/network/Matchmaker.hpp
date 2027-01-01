@@ -8,7 +8,7 @@
 
 namespace blockverse::network {
 
-using GameId = std::string;
+using PlaceId = std::string;
 using ServerId = std::string;
 using UserId = std::string;
 
@@ -20,7 +20,7 @@ enum class ServerSelectionStrategy {
 
 struct PublicServer final {
     ServerId id;
-    GameId gameId;
+    PlaceId placeId;
     std::string address;
     std::uint16_t port{0};
     std::uint32_t players{0};
@@ -50,7 +50,7 @@ struct MatchmakingResult final {
 class Matchmaker final {
 public:
     [[nodiscard]] static MatchmakingResult choose(
-        std::string_view gameId,
+        std::string_view placeId,
         const std::vector<PublicServer>& servers,
         const MatchmakingPreferences& preferences = {});
 };
