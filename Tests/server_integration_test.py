@@ -96,6 +96,8 @@ def main() -> int:
         expect_prefix(state, "STATE ")
         if " 1 2 3 0.5" not in state:
             raise AssertionError(f"Unexpected replicated state: {state!r}")
+        # The server also echoes the authoritative state to the sender.
+        expect_prefix(read_line(alice), "STATE ")
 
         # The configured capacity is enforced.
         charlie = connect(port)
