@@ -1,7 +1,9 @@
+#include "blockverse/core/FixedStepClock.hpp"
 #include "blockverse/math/Mat4.hpp"
 #include "blockverse/math/Quaternion.hpp"
 #include "blockverse/math/Vec2.hpp"
 #include "blockverse/math/Vec3.hpp"
+#include "blockverse/scene/Camera.hpp"
 #include "blockverse/scene/Component.hpp"
 #include "blockverse/scene/Scene.hpp"
 #include "blockverse/scene/SceneSerializer.hpp"
@@ -11,6 +13,7 @@
 #include <iostream>
 #include <numbers>
 #include <sstream>
+#include <stdexcept>
 #include <string_view>
 
 namespace {
@@ -23,6 +26,10 @@ public:
 };
 
 bool near(float lhs, float rhs, float epsilon = 0.0001F) {
+    return std::abs(lhs - rhs) <= epsilon;
+}
+
+bool near(double lhs, double rhs, double epsilon = 0.0001) {
     return std::abs(lhs - rhs) <= epsilon;
 }
 
@@ -71,6 +78,47 @@ int main() {
     const Mat4 projection = Mat4::perspective(
         std::numbers::pi_v<float> / 3.0F, 16.0F / 9.0F, 0.1F, 100.0F);
     expect(projection(3, 2) == -1.0F, "Mat4 creates a perspective projection");
+
+    Transform modelTransform;
+    modelTransform.position = {1.0F, 2.0F, 3.0F};
+    modelTransform.scale = {2.0F, 1.0F, 1.0F};
+    expect(modelTransform.matrix().transformPoint({1.0F, 0.0F, 0.0F}) ==
+               Vec3{3.0F, 2.0F, 3.0F},
+           "Transform builds a model matrix");
+
+    Camera camera;
+    camera.setPosition({0.0F, 0.0F, 5.0F});
+    const Vec3 cameraSpacePoint = camera.viewMatrix().transformPoint({0.0F, 0.0F, 4.0F});
+    expect(near(cameraSpacePoint.z, -1.0F), "Camera creates a view matrix from position");
+    expect(camera.projectionMatrix()(3, 2) == -1.0F,
+           "Camera exposes a perspective projection");
+    camera.setOrientation(quarterTurn);
+    expect(near(camera.forward().x, -1.0F) && near(camera.forward().z, 0.0F),
+           "Camera orientation updates its forward direction");
+    bool invalidCameraRejected = false;
+    try {
+        camera.setPerspective(1.0F, 0.0F, 0.1F, 100.0F);
+    } catch (const std::invalid_argument&) {
+        invalidCameraRejected = true;
+    }
+    expect(invalidCameraRejected, "Camera rejects an invalid projection");
+
+    FixedStepClock clock{0.01, 0.25, 8};
+    const FixedStepResult halfStep = clock.advance(0.025);
+    expect(halfStep.fixedSteps == 2, "Fixed-step clock emits deterministic steps");
+    expect(near(halfStep.interpolationAlpha, 0.5), "Fixed-step clock reports interpolation alpha");
+    const FixedStepResult longFrame = clock.advance(1.0);
+    expect(longFrame.fixedSteps == 8, "Fixed-step clock caps catch-up work");
+    expect(longFrame.droppedTimeSeconds > 0.8, "Fixed-step clock accounts for dropped time");
+    expect(clock.accumulatedSeconds() < clock.fixedStepSeconds(),
+           "Fixed-step clock keeps its accumulator bounded");
+    bool negativeDeltaRejected = false;
+    try {
+        (void)clock.advance(-0.1);
+    } catch (const std::invalid_argument&) {
+        negativeDeltaRejected = true;
+    }
+    expect(negativeDeltaRejected, "Fixed-step clock rejects negative frame time");
 
     Scene scene{"Test Scene"};
     Entity& first = scene.createEntity("First");
