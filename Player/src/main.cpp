@@ -6,6 +6,7 @@
 #include "blockverse/scene/SceneSerializer.hpp"
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
