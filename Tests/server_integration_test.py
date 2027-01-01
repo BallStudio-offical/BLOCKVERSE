@@ -73,6 +73,8 @@ def main() -> int:
 
         probe.sendall(b"BLOCKVERSE/1 HELLO prison-escape Probe\n")
         expect_prefix(read_line(probe), "ERROR wrong_place")
+        if probe.recv(1) != b"":
+            raise AssertionError("Wrong-Place connection was not closed")
         probe.close()
 
         # First player is admitted to the selected Place.
