@@ -10,6 +10,7 @@ option(BLOCKVERSE_BUILD_CLIENT "Build the BLOCKVERSE command-line client" ON)
 option(BLOCKVERSE_BUILD_TESTS "Build BLOCKVERSE tests" ON)
 
 add_library(blockverse_engine
+    Engine/src/Assets/AssetManager.cpp
     Engine/src/Core/Logger.cpp
     Engine/src/Scene/Scene.cpp
     Engine/src/Scene/SceneSerializer.cpp
