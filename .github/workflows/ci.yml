@@ -61,6 +61,8 @@ jobs:
           Copy-Item "build/Release/blockverse_studio.exe" "$packageDir/"
           Copy-Item "README.md" "$packageDir/"
           Copy-Item "Docs/QUICK_START_RU.md" "$packageDir/"
+          New-Item -ItemType Directory -Force -Path "$packageDir/Prototype" | Out-Null
+          Copy-Item "Prototype/Studio.html" "$packageDir/Prototype/"
           Copy-Item "START_SERVER.bat" "$packageDir/"
           Copy-Item "Projects/StarterWorld.bvxscene" "$packageDir/"
           New-Item -ItemType Directory -Force -Path "$packageDir/Projects" | Out-Null
@@ -101,6 +103,8 @@ jobs:
           cp build/blockverse_studio dist/BLOCKVERSE/
           cp README.md dist/BLOCKVERSE/
           cp Docs/QUICK_START_RU.md dist/BLOCKVERSE/
+          mkdir -p dist/BLOCKVERSE/Prototype
+          cp Prototype/Studio.html dist/BLOCKVERSE/Prototype/
           cp Projects/StarterWorld.bvxscene dist/BLOCKVERSE/
           mkdir -p dist/BLOCKVERSE/Projects
           cp Projects/StarterWorld.bvxscene dist/BLOCKVERSE/Projects/

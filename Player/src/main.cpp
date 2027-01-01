@@ -277,7 +277,7 @@ void beginLocalGame(App& app) {
     app.verticalVelocity = 0.0F;
     app.yaw = 0.0F;
     app.status = "Local world";
-    DisableCursor();
+    EnableCursor();
 }
 
 void beginOnlineGame(App& app) {
@@ -286,7 +286,7 @@ void beginOnlineGame(App& app) {
     app.position = Vector3{0.0F, 0.0F, 0.0F};
     app.verticalVelocity = 0.0F;
     app.yaw = 0.0F;
-    DisableCursor();
+    EnableCursor();
 }
 
 bool button(Rectangle rect, const char* label, Color base = Color{35, 75, 120, 255}) {
@@ -405,6 +405,9 @@ int main(int argc, char** argv) {
     if (!IsWindowReady()) return 5;
     SetTargetFPS(120);
     SetExitKey(KEY_NULL);
+    // Keep the OS cursor free in the main menu. Do not repeatedly toggle
+    // cursor mode every frame: that can cause cursor recentering/jitter.
+    EnableCursor();
 
     App app;
     Camera3D camera{};
@@ -420,12 +423,17 @@ int main(int argc, char** argv) {
                 app.screen = Screen::Paused;
                 EnableCursor();
             } else {
-                const Vector2 mouse = GetMouseDelta();
-                app.yaw += mouse.x * 0.0035F;
-                app.cameraPitch = std::clamp(app.cameraPitch - mouse.y * 0.0025F, -0.15F, 0.75F);
+                // Third-person camera: rotate only while the right mouse button is held.
+                // Keep the cursor visible and free the rest of the time.
+                if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+                    const Vector2 mouse = GetMouseDelta();
+                    app.yaw += mouse.x * 0.0035F;
+                    app.cameraPitch = std::clamp(app.cameraPitch - mouse.y * 0.0025F, -0.15F, 0.75F);
+                }
 
                 Vector3 forward{std::sin(app.yaw), 0.0F, std::cos(app.yaw)};
-                Vector3 right{std::cos(app.yaw), 0.0F, -std::sin(app.yaw)};
+                // The camera looks along +Z at yaw=0, so screen-right is -X.
+                Vector3 right{-std::cos(app.yaw), 0.0F, std::sin(app.yaw)};
                 Vector3 movement{0.0F, 0.0F, 0.0F};
                 if (IsKeyDown(KEY_W)) { movement.x += forward.x; movement.z += forward.z; }
                 if (IsKeyDown(KEY_S)) { movement.x -= forward.x; movement.z -= forward.z; }
@@ -464,8 +472,6 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-        } else if (app.screen == Screen::Menu) {
-            EnableCursor();
         }
 
         const float cameraDistance = 6.0F;
@@ -510,7 +516,7 @@ int main(int argc, char** argv) {
             DrawText("BLOCKVERSE", 20, 12, 24, RAYWHITE);
             DrawText(app.online ? (app.connected ? "ONLINE" : "CONNECTING") : "LOCAL",
                      22, 39, 11, app.online ? Color{90, 220, 160, 255} : Color{120, 175, 245, 255});
-            DrawText("WASD Move  |  Mouse Look  |  Space Jump  |  Shift Run  |  ESC Pause",
+            DrawText("WASD Move  |  Hold RMB: Rotate Camera  |  Space Jump  |  Shift Run  |  ESC Pause",
                      20, GetScreenHeight() - 26, 14, Color{185, 198, 218, 255});
             const std::string players = "Players: " + std::to_string(app.remotePlayers.size() + 1);
             DrawText(players.c_str(), GetScreenWidth() - 150, 18, 16, RAYWHITE);
