@@ -6,7 +6,7 @@
 
 ## Текущий статус
 
-**Этап 1 — фундамент C++20 и первый 3D Viewer**
+**Этап 1 — фундамент C++20 и первые отдельные приложения**
 
 - [x] Базовая структура репозитория и CMake.
 - [x] Переносимое ядро C++20.
@@ -25,7 +25,8 @@
 - [x] GitHub Actions: сборка и CTest на Windows и Ubuntu.
 - [ ] Импорт и кеширование текстур/моделей.
 - [ ] Полноценная система материалов и освещения.
-- [ ] Редактор BLOCKVERSE Studio.
+- [x] Первый GUI-прототип BLOCKVERSE Studio: дерево объектов, выбор, добавление/удаление Part, трансформации и сохранение сцены.
+- [ ] Полноценный BLOCKVERSE Studio: импорт ресурсов, инспектор с числовыми полями, undo/redo, скрипты и публикация Place.
 - [ ] Физика.
 - [ ] Скриптовая система проектов.
 - [x] Первый отдельный headless TCP Dedicated Server: загрузка сцены, Place ID, лимит игроков, подключение, базовые события и ретрансляция состояния.
@@ -55,7 +56,7 @@ ctest --test-dir build -C Release --output-on-failure
 Чтобы собрать только ядро и консольный клиент без загрузки raylib:
 
 ```bash
-cmake -S . -B build -DBLOCKVERSE_BUILD_VIEWER=OFF -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -DBLOCKVERSE_BUILD_VIEWER=OFF -DBLOCKVERSE_BUILD_PLAYER=OFF -DBLOCKVERSE_BUILD_STUDIO=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
