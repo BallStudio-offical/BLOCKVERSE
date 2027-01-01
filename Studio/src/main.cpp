@@ -6,10 +6,12 @@
 #include "blockverse/scene/SceneSerializer.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <utility>
 
 namespace {
 struct Editor {
@@ -300,11 +302,7 @@ int main(int argc, char** argv) {
             DrawCubeWiresV(Vector3{0.0F, 0.0F, 0.0F},
                            Vector3{1.0F, 1.0F, 1.0F},
                            entity.id() == editor.selected ? RAYWHITE : Color{18, 23, 33, 255});
-            EndMode3D();
-            if (entity.id() == editor.selected) {
-                DrawText("SELECTED", GetScreenWidth() / 2 - 40, 66, 12, Color{120, 190, 255, 255});
-            }
-            BeginMode3D(camera);
+            rlPopMatrix();
         }
         EndMode3D();
 
