@@ -13,6 +13,7 @@ project(BLOCKVERSE
 option(BLOCKVERSE_BUILD_CLIENT "Build the BLOCKVERSE command-line client" ON)
 option(BLOCKVERSE_BUILD_VIEWER "Build the interactive 3D viewer" ON)
 option(BLOCKVERSE_BUILD_SERVER "Build the headless dedicated server" ON)
+option(BLOCKVERSE_BUILD_PLAYER "Build the standalone game player" ON)
 option(BLOCKVERSE_BUILD_TESTS "Build BLOCKVERSE tests" ON)
 
 add_library(blockverse_engine
@@ -58,7 +59,7 @@ if(BLOCKVERSE_BUILD_SERVER)
     endif()
 endif()
 
-if(BLOCKVERSE_BUILD_VIEWER)
+if(BLOCKVERSE_BUILD_VIEWER OR BLOCKVERSE_BUILD_PLAYER)
     include(FetchContent)
 
     # raylib is pinned to a known release so the rendering backend is reproducible.
@@ -78,12 +79,26 @@ if(BLOCKVERSE_BUILD_VIEWER)
     )
     FetchContent_MakeAvailable(raylib)
 
-    add_executable(blockverse_viewer Client/src/ViewerMain.cpp)
-    target_link_libraries(blockverse_viewer PRIVATE BLOCKVERSE::Engine raylib)
-    target_compile_features(blockverse_viewer PRIVATE cxx_std_20)
-    set_target_properties(blockverse_viewer PROPERTIES
-        VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    )
+    if(BLOCKVERSE_BUILD_VIEWER)
+        add_executable(blockverse_viewer Client/src/ViewerMain.cpp)
+        target_link_libraries(blockverse_viewer PRIVATE BLOCKVERSE::Engine raylib)
+        target_compile_features(blockverse_viewer PRIVATE cxx_std_20)
+        set_target_properties(blockverse_viewer PROPERTIES
+            VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+    endif()
+
+    if(BLOCKVERSE_BUILD_PLAYER)
+        add_executable(blockverse_player Player/src/main.cpp)
+        target_link_libraries(blockverse_player PRIVATE BLOCKVERSE::Engine raylib)
+        target_compile_features(blockverse_player PRIVATE cxx_std_20)
+        if(WIN32)
+            target_link_libraries(blockverse_player PRIVATE ws2_32)
+        endif()
+        set_target_properties(blockverse_player PROPERTIES
+            VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+    endif()
 endif()
 
 if(BLOCKVERSE_BUILD_TESTS)
@@ -111,6 +126,10 @@ if(BLOCKVERSE_BUILD_TESTS)
 
         if(BLOCKVERSE_BUILD_VIEWER)
             add_test(NAME blockverse_viewer_help COMMAND blockverse_viewer --help)
+        endif()
+
+        if(BLOCKVERSE_BUILD_PLAYER)
+            add_test(NAME blockverse_player_help COMMAND blockverse_player --help)
         endif()
 
         if(BLOCKVERSE_BUILD_SERVER)
