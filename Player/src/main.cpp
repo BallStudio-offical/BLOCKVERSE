@@ -1,3 +1,20 @@
+#ifdef _WIN32
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    // Winsock pulls in Windows headers; rename the few Win32 APIs that
+    // collide with raylib's public function names.
+    #define CloseWindow Win32_CloseWindow
+    #define ShowCursor Win32_ShowCursor
+    #define DrawText Win32_DrawText
+    #include <winsock2.h>
+    #include <ws2tcpip.h>
+    #include <mstcpip.h>
+    #undef CloseWindow
+    #undef ShowCursor
+    #undef DrawText
+#endif
+
 #include "raylib.h"
 #include "rlgl.h"
 
@@ -18,9 +35,6 @@
 #include <vector>
 
 #ifdef _WIN32
-    #include <winsock2.h>
-    #include <ws2tcpip.h>
-    #include <mstcpip.h>
     using Socket = SOCKET;
     constexpr Socket kInvalidSocket = INVALID_SOCKET;
 #else
