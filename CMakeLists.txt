@@ -70,9 +70,6 @@ if(BLOCKVERSE_BUILD_VIEWER)
     add_executable(blockverse_viewer Client/src/ViewerMain.cpp)
     target_link_libraries(blockverse_viewer PRIVATE BLOCKVERSE::Engine raylib)
     target_compile_features(blockverse_viewer PRIVATE cxx_std_20)
-    target_compile_definitions(blockverse_viewer PRIVATE
-        BLOCKVERSE_DEFAULT_SCENE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/Projects/StarterWorld.bvxscene"
-    )
     set_target_properties(blockverse_viewer PROPERTIES
         VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     )
