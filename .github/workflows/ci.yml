@@ -71,7 +71,8 @@ jobs:
           Run blockverse_viewer.exe --load StarterWorld.bvxscene to open the included scene.
           Run blockverse_client.exe --help for console client options.
           Run blockverse_server.exe --help for dedicated server options.
-          Run blockverse_player.exe to open the BLOCKVERSE Player.
+          For local multiplayer, start START_SERVER.bat first, then open blockverse_player.exe.
+          In Player use host 127.0.0.1 and Place ID parkour-main.
           Run blockverse_studio.exe to open BLOCKVERSE Studio.
 
           The viewer requires a Windows desktop session with graphics support.
