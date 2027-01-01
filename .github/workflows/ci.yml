@@ -57,6 +57,7 @@ jobs:
           Copy-Item "build/Release/blockverse_viewer.exe" "$packageDir/"
           Copy-Item "build/Release/blockverse_client.exe" "$packageDir/"
           Copy-Item "build/Release/blockverse_server.exe" "$packageDir/"
+          Copy-Item "build/Release/blockverse_player.exe" "$packageDir/"
           Copy-Item "README.md" "$packageDir/"
           Copy-Item "Projects/StarterWorld.bvxscene" "$packageDir/"
           @"
@@ -66,6 +67,7 @@ jobs:
           Run blockverse_viewer.exe --load StarterWorld.bvxscene to open the included scene.
           Run blockverse_client.exe --help for console client options.
           Run blockverse_server.exe --help for dedicated server options.
+          Run blockverse_player.exe to open the BLOCKVERSE Player.
 
           The viewer requires a Windows desktop session with graphics support.
           "@ | Set-Content "$packageDir/START_HERE.txt"
@@ -87,6 +89,7 @@ jobs:
           cp build/blockverse_viewer dist/BLOCKVERSE/
           cp build/blockverse_client dist/BLOCKVERSE/
           cp build/blockverse_server dist/BLOCKVERSE/
+          cp build/blockverse_player dist/BLOCKVERSE/
           cp README.md dist/BLOCKVERSE/
           cp Projects/StarterWorld.bvxscene dist/BLOCKVERSE/
           cat > dist/BLOCKVERSE/START_HERE.txt <<'EOF'
@@ -96,6 +99,7 @@ jobs:
           Run ./blockverse_viewer --load StarterWorld.bvxscene to open the included scene.
           Run ./blockverse_client --help for console client options.
           Run ./blockverse_server --help for dedicated server options.
+          Run ./blockverse_player to open the BLOCKVERSE Player.
 
           The viewer requires a desktop session and system graphics libraries.
           EOF
