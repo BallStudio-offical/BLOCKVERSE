@@ -323,7 +323,8 @@ int main(int argc, char** argv) {
 #endif
 
     addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
+    // The first client transport is IPv4; avoid an IPv6-only wildcard listener on Windows.
+    hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags = AI_PASSIVE;
     addrinfo* addresses = nullptr;
