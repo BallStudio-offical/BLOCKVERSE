@@ -157,7 +157,7 @@ bool connectToServer(App& app) {
         return false;
     }
 
-    if (!sendLine(connectedSocket, "BLOCKVERSE/1 HELLO " + app.playerName)) {
+    if (!sendLine(connectedSocket, "BLOCKVERSE/1 HELLO " + app.placeId + " " + app.playerName)) {
         closeSocket(connectedSocket);
         app.status = "Could not send handshake.";
 #ifdef _WIN32
