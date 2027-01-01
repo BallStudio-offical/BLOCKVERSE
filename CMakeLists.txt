@@ -47,5 +47,20 @@ if(BLOCKVERSE_BUILD_TESTS)
         target_link_libraries(blockverse_tests PRIVATE BLOCKVERSE::Engine)
         target_compile_features(blockverse_tests PRIVATE cxx_std_20)
         add_test(NAME blockverse_core_tests COMMAND blockverse_tests)
+
+        if(BLOCKVERSE_BUILD_CLIENT)
+            add_test(NAME blockverse_client_help COMMAND blockverse_client --help)
+            add_test(
+                NAME blockverse_client_load_sample
+                COMMAND blockverse_client --load
+                    ${CMAKE_CURRENT_SOURCE_DIR}/Projects/StarterWorld.bvxscene
+            )
+            add_test(
+                NAME blockverse_client_scene_roundtrip
+                COMMAND blockverse_client
+                    --load ${CMAKE_CURRENT_SOURCE_DIR}/Projects/StarterWorld.bvxscene
+                    --save ${CMAKE_CURRENT_BINARY_DIR}/RoundTrip.bvxscene
+            )
+        endif()
     endif()
 endif()
