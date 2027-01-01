@@ -159,7 +159,7 @@ blockverse::ComponentRegistry::instance().registerType(
 
 ## Следующая пользовательская сборка
 
-Требования к следующему этапу собраны в [Docs/NEXT_BUILD.md](Docs/NEXT_BUILD.md). В документе зафиксированы главное меню, third-person управление с захватом курсора, ESC-пауза, рабочая BLOCKVERSE Studio и Windows Dedicated Server с сетевой синхронизацией. Это целевые требования, а не уже реализованные функции.
+Требования к следующему этапу собраны в [Docs/NEXT_BUILD.md](Docs/NEXT_BUILD.md). Правила автоматического подбора и прав игроков описаны в [Docs/MATCHMAKING_AND_SERVER_RULES.md](Docs/MATCHMAKING_AND_SERVER_RULES.md). В документе зафиксированы главное меню, third-person управление с захватом курсора, ESC-пауза, рабочая BLOCKVERSE Studio и Windows Dedicated Server с сетевой синхронизацией. Это целевые требования, а не уже реализованные функции.
 
 ## Принципы разработки
 
