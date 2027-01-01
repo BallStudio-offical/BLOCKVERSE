@@ -4,6 +4,7 @@
 #include "blockverse/math/Quaternion.hpp"
 #include "blockverse/math/Vec2.hpp"
 #include "blockverse/math/Vec3.hpp"
+#include "blockverse/network/Matchmaker.hpp"
 #include "blockverse/scene/Camera.hpp"
 #include "blockverse/scene/Component.hpp"
 #include "blockverse/scene/ComponentRegistry.hpp"
@@ -352,6 +353,48 @@ int main() {
 
     std::filesystem::remove_all(assetRoot, filesystemError);
     expect(!filesystemError, "Asset tests clean up their temporary project");
+
+
+    using namespace blockverse::network;
+    const std::vector<PublicServer> publicServers{
+        {"empty", "obby", "127.0.0.1", 27015, 0, 12, 8, "eu", "0.1", true},
+        {"full", "obby", "127.0.0.1", 27016, 12, 12, 5, "eu", "0.1", true},
+        {"wrong-game", "sandbox", "127.0.0.1", 27017, 3, 12, 2, "eu", "0.1", true},
+        {"closed", "obby", "127.0.0.1", 27018, 2, 12, 1, "eu", "0.1", false},
+        {"eu-1", "obby", "127.0.0.1", 27019, 3, 12, 35, "eu", "0.1", true},
+        {"us-1", "obby", "127.0.0.1", 27020, 7, 12, 12, "us", "0.1", true},
+        {"eu-2", "obby", "127.0.0.1", 27021, 5, 12, 18, "eu", "0.1", true}
+    };
+    const MatchmakingResult defaultMatch = Matchmaker::choose("obby", publicServers);
+    expect(defaultMatch.action == MatchmakingResult::Action::JoinExisting &&
+               defaultMatch.server && defaultMatch.server->id == "us-1",
+           "Matchmaker chooses lowest-latency eligible non-full server");
+    MatchmakingPreferences regionPreference;
+    regionPreference.preferredRegion = "eu";
+    const MatchmakingResult regionalMatch =
+        Matchmaker::choose("obby", publicServers, regionPreference);
+    expect(regionalMatch.server && regionalMatch.server->id == "eu-2",
+           "Matchmaker prioritizes preferred region before latency");
+    MatchmakingPreferences populatedPreference;
+    populatedPreference.strategy = ServerSelectionStrategy::MostPlayers;
+    populatedPreference.preferredRegion = "eu";
+    const MatchmakingResult populatedMatch =
+        Matchmaker::choose("obby", publicServers, populatedPreference);
+    expect(populatedMatch.server && populatedMatch.server->id == "eu-2",
+           "Matchmaker supports most-populated server strategy");
+    MatchmakingPreferences pingLimit;
+    pingLimit.maximumPingMs = 10;
+    const MatchmakingResult noLowPingMatch =
+        Matchmaker::choose("obby", publicServers, pingLimit);
+    expect(noLowPingMatch.action == MatchmakingResult::Action::CreateNew &&
+               !noLowPingMatch.server,
+           "Matchmaker requests a new instance when every eligible server exceeds ping limit");
+    expect(Matchmaker::choose("missing-game", publicServers).action ==
+               MatchmakingResult::Action::CreateNew,
+           "Matchmaker requests a new instance when a game has no servers");
+    expect(hasPlatformAdminPrivileges(PermissionRole::PlatformAdmin) &&
+               !hasPlatformAdminPrivileges(PermissionRole::Player),
+           "Only platform administrators receive elevated platform privileges");
 
     if (failures != 0) {
         std::cerr << failures << " test(s) failed.\n";
