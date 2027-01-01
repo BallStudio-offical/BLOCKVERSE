@@ -137,6 +137,22 @@ bool validPlayerName(const std::string& name) {
     });
 }
 
+bool receiveHandshake(Socket socket, std::string& line) {
+    line.clear();
+    char ch = 0;
+    while (line.size() < 127) {
+#ifdef _WIN32
+        const int count = recv(socket, &ch, 1, 0);
+#else
+        const auto count = recv(socket, &ch, 1, 0);
+#endif
+        if (count <= 0) return false;
+        if (ch == '\n') return true;
+        if (ch != '\r') line.push_back(ch);
+    }
+    return false;
+}
+
 void clientLoop(const std::shared_ptr<Client>& client, const Config& config) {
     std::string pending;
     char buffer[2048];
@@ -360,6 +376,7 @@ int main(int argc, char** argv) {
               << "========================================\n"
               << "[SERVER] Waiting for connections...\n";
 
+    std::vector<std::thread> workers;
     while (g_running.load()) {
         sockaddr_storage peerAddress{};
 #ifdef _WIN32
@@ -400,21 +417,21 @@ int main(int argc, char** argv) {
 
         // The first line must identify the player; the worker reads it before
         // entering the regular command loop.
-        std::thread([client, config]() {
-            char hello[128]{};
+        // Bound the handshake wait so idle TCP connections cannot reserve a slot forever.
 #ifdef _WIN32
-            const int count = recv(client->socket, hello, sizeof(hello) - 1, 0);
+        const DWORD receiveTimeout = 5000;
+        setsockopt(peer, SOL_SOCKET, SO_RCVTIMEO,
+                   reinterpret_cast<const char*>(&receiveTimeout), sizeof(receiveTimeout));
 #else
-            const auto count = recv(client->socket, hello, sizeof(hello) - 1, 0);
+        timeval receiveTimeout{5, 0};
+        setsockopt(peer, SOL_SOCKET, SO_RCVTIMEO, &receiveTimeout, sizeof(receiveTimeout));
 #endif
-            if (count <= 0) {
+        workers.emplace_back([client, config]() {
+            std::string line;
+            if (!receiveHandshake(client->socket, line)) {
                 removeClient(client);
                 return;
             }
-            std::string line(hello, static_cast<std::size_t>(count));
-            const auto end = line.find('\n');
-            if (end != std::string::npos) line.resize(end);
-            if (!line.empty() && line.back() == '\r') line.pop_back();
 
             std::istringstream request(line);
             std::string protocol, command, name;
@@ -427,8 +444,9 @@ int main(int argc, char** argv) {
             }
             client->name = name;
             clientLoop(client, config);
-        }).detach();
+        });
     }
+
 
     g_running.store(false);
 #ifdef _WIN32
@@ -443,7 +461,21 @@ int main(int argc, char** argv) {
         std::lock_guard lock(g_clientsMutex);
         remaining = g_clients;
     }
-    for (const auto& client : remaining) removeClient(client);
+    for (const auto& client : remaining) {
+        std::lock_guard lock(client->sendMutex);
+        if (client->socket != kInvalidSocket) {
+#ifdef _WIN32
+            shutdown(client->socket, SD_BOTH);
+#else
+            shutdown(client->socket, SHUT_RDWR);
+#endif
+            closeSocket(client->socket);
+            client->socket = kInvalidSocket;
+        }
+    }
+    for (auto& worker : workers) {
+        if (worker.joinable()) worker.join();
+    }
 
 #ifdef _WIN32
     WSACleanup();
