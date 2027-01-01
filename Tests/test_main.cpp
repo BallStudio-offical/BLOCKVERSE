@@ -1,4 +1,5 @@
 #include "blockverse/math/Vec3.hpp"
+#include "blockverse/scene/Component.hpp"
 #include "blockverse/scene/Scene.hpp"
 
 #include <cstdlib>
@@ -7,6 +8,12 @@
 
 namespace {
 int failures = 0;
+
+class HealthComponent final : public blockverse::Component {
+public:
+    explicit HealthComponent(int initialHealth) : value(initialHealth) {}
+    int value;
+};
 
 void expect(bool condition, std::string_view message) {
     if (!condition) {
@@ -37,6 +44,15 @@ int main() {
     first.transform().position = {4.0F, 5.0F, 6.0F};
     expect(scene.findEntity(firstId)->transform().position == Vec3{4.0F, 5.0F, 6.0F},
            "Entity transform can be changed");
+
+    auto& health = first.addComponent<HealthComponent>(100);
+    expect(health.value == 100, "Entity adds a typed component");
+    expect(first.getComponent<HealthComponent>() != nullptr, "Entity finds a component by type");
+    expect(first.getComponent<HealthComponent>()->value == 100, "Component data remains accessible");
+    expect(first.componentCount() == 1, "Entity reports component count");
+    expect(first.removeComponent<HealthComponent>(), "Entity removes a component by type");
+    expect(first.getComponent<HealthComponent>() == nullptr, "Removed component is no longer available");
+    expect(!first.removeComponent<HealthComponent>(), "Removing a missing component returns false");
 
     Entity& second = scene.createEntity("Second");
     expect(second.id() != firstId, "Entity IDs are unique within a scene");
