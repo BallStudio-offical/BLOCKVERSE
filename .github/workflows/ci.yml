@@ -62,6 +62,8 @@ jobs:
           Copy-Item "README.md" "$packageDir/"
           Copy-Item "START_SERVER.bat" "$packageDir/"
           Copy-Item "Projects/StarterWorld.bvxscene" "$packageDir/"
+          New-Item -ItemType Directory -Force -Path "$packageDir/Projects" | Out-Null
+          Copy-Item "Projects/StarterWorld.bvxscene" "$packageDir/Projects/"
           @"
           BLOCKVERSE Windows x64
 
@@ -96,6 +98,8 @@ jobs:
           cp build/blockverse_studio dist/BLOCKVERSE/
           cp README.md dist/BLOCKVERSE/
           cp Projects/StarterWorld.bvxscene dist/BLOCKVERSE/
+          mkdir -p dist/BLOCKVERSE/Projects
+          cp Projects/StarterWorld.bvxscene dist/BLOCKVERSE/Projects/
           cat > dist/BLOCKVERSE/START_HERE.txt <<'EOF'
           BLOCKVERSE Linux x64
 
