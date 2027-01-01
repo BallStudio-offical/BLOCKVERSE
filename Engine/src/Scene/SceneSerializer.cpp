@@ -8,9 +8,9 @@
 #include <iomanip>
 #include <limits>
 #include <ostream>
-#include <sstream>
 #include <string>
 #include <unordered_set>
+#include <utility>
 
 namespace blockverse {
 namespace {
