@@ -357,15 +357,15 @@ int main() {
 
     using namespace blockverse::network;
     const std::vector<PublicServer> publicServers{
-        {"empty", "obby", "127.0.0.1", 27015, 0, 12, 8, "eu", "0.1", true},
-        {"full", "obby", "127.0.0.1", 27016, 12, 12, 5, "eu", "0.1", true},
-        {"wrong-game", "sandbox", "127.0.0.1", 27017, 3, 12, 2, "eu", "0.1", true},
-        {"closed", "obby", "127.0.0.1", 27018, 2, 12, 1, "eu", "0.1", false},
-        {"eu-1", "obby", "127.0.0.1", 27019, 3, 12, 35, "eu", "0.1", true},
-        {"us-1", "obby", "127.0.0.1", 27020, 7, 12, 12, "us", "0.1", true},
-        {"eu-2", "obby", "127.0.0.1", 27021, 5, 12, 18, "eu", "0.1", true}
+        {"empty", "parkour-main", "127.0.0.1", 27015, 0, 12, 8, "eu", "0.1", true},
+        {"full", "parkour-main", "127.0.0.1", 27016, 12, 12, 5, "eu", "0.1", true},
+        {"other-place", "prison-escape", "127.0.0.1", 27017, 3, 12, 2, "eu", "0.1", true},
+        {"closed", "parkour-main", "127.0.0.1", 27018, 2, 12, 1, "eu", "0.1", false},
+        {"eu-1", "parkour-main", "127.0.0.1", 27019, 3, 12, 35, "eu", "0.1", true},
+        {"us-1", "parkour-main", "127.0.0.1", 27020, 7, 12, 12, "us", "0.1", true},
+        {"eu-2", "parkour-main", "127.0.0.1", 27021, 5, 12, 18, "eu", "0.1", true}
     };
-    const MatchmakingResult defaultMatch = Matchmaker::choose("obby", publicServers);
+    const MatchmakingResult defaultMatch = Matchmaker::choose("parkour-main", publicServers);
     expect(defaultMatch.action == MatchmakingResult::Action::JoinExisting &&
                defaultMatch.server && defaultMatch.server->id == "us-1",
            "Matchmaker chooses lowest-latency eligible non-full server");
@@ -389,9 +389,13 @@ int main() {
     expect(noLowPingMatch.action == MatchmakingResult::Action::CreateNew &&
                !noLowPingMatch.server,
            "Matchmaker requests a new instance when every eligible server exceeds ping limit");
-    expect(Matchmaker::choose("missing-game", publicServers).action ==
+    expect(Matchmaker::choose("missing-place", publicServers).action ==
                MatchmakingResult::Action::CreateNew,
-           "Matchmaker requests a new instance when a game has no servers");
+           "Matchmaker requests a new instance when a place has no servers");
+
+    expect(Matchmaker::choose("prison-escape", publicServers).action ==
+               MatchmakingResult::Action::CreateNew,
+           "A place never joins another place's servers, even inside the same experience");
     expect(hasPlatformAdminPrivileges(PermissionRole::PlatformAdmin) &&
                !hasPlatformAdminPrivileges(PermissionRole::Player),
            "Only platform administrators receive elevated platform privileges");
