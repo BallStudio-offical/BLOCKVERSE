@@ -1,7 +1,6 @@
 #include "blockverse/network/Matchmaker.hpp"
 
 #include <algorithm>
-#include <tuple>
 
 namespace blockverse::network {
 
@@ -49,8 +48,9 @@ MatchmakingResult Matchmaker::choose(
 
         switch (preferences.strategy) {
         case ServerSelectionStrategy::MostPlayers:
-            return std::tie(lhs->players, rhs->pingMs, lhs->id) >
-                   std::tie(rhs->players, lhs->pingMs, rhs->id);
+            if (lhs->players != rhs->players) return lhs->players > rhs->players;
+            if (lhs->pingMs != rhs->pingMs) return lhs->pingMs < rhs->pingMs;
+            return lhs->id < rhs->id;
         case ServerSelectionStrategy::LeastPlayers:
             if (lhs->players != rhs->players) return lhs->players < rhs->players;
             if (lhs->pingMs != rhs->pingMs) return lhs->pingMs < rhs->pingMs;
