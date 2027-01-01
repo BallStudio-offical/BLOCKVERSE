@@ -11,10 +11,6 @@
 #include <iostream>
 #include <string>
 
-#ifndef BLOCKVERSE_DEFAULT_SCENE_PATH
-#define BLOCKVERSE_DEFAULT_SCENE_PATH "Projects/StarterWorld.bvxscene"
-#endif
-
 namespace {
 
 void printHelp() {
@@ -22,6 +18,8 @@ void printHelp() {
         << "BLOCKVERSE 3D Viewer " << blockverse::Version::major << '.'
         << blockverse::Version::minor << '.' << blockverse::Version::patch << '\n'
         << "Usage: blockverse_viewer [--load <scene.bvxscene>] [--help]\n\n"
+        << "Without --load, the viewer searches for Projects/StarterWorld.bvxscene\n"
+        << "and then StarterWorld.bvxscene in the current directory.\n\n"
         << "Controls:\n"
         << "  WASD        Move camera\n"
         << "  Mouse       Look around\n"
@@ -41,6 +39,23 @@ bool readScenePath(int argc, char* argv[], int& index, std::filesystem::path& pa
         return false;
     }
     return true;
+}
+
+bool findDefaultScene(std::filesystem::path& path) {
+    constexpr std::array<const char*, 2> candidates{{
+        "Projects/StarterWorld.bvxscene",
+        "StarterWorld.bvxscene"
+    }};
+
+    std::error_code error;
+    for (const char* candidate : candidates) {
+        if (std::filesystem::is_regular_file(candidate, error) && !error) {
+            path = candidate;
+            return true;
+        }
+        error.clear();
+    }
+    return false;
 }
 
 Color colorForEntity(blockverse::EntityId id, bool active) {
@@ -64,7 +79,7 @@ Color colorForEntity(blockverse::EntityId id, bool active) {
 int main(int argc, char* argv[]) {
     using namespace blockverse;
 
-    std::filesystem::path scenePath{BLOCKVERSE_DEFAULT_SCENE_PATH};
+    std::filesystem::path scenePath;
     bool customScenePath = false;
 
     for (int index = 1; index < argc; ++index) {
@@ -85,6 +100,13 @@ int main(int argc, char* argv[]) {
         std::cerr << "Unknown argument: " << argument << '\n';
         printHelp();
         return 2;
+    }
+
+    if (!customScenePath && !findDefaultScene(scenePath)) {
+        std::cerr
+            << "No default scene found. Place Projects/StarterWorld.bvxscene "
+            << "or StarterWorld.bvxscene in the current directory, or use --load.\n";
+        return 3;
     }
 
     Scene scene{"BLOCKVERSE World"};
