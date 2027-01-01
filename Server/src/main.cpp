@@ -119,6 +119,8 @@ void removeClient(const std::shared_ptr<Client>& client) {
 #else
             shutdown(client->socket, SHUT_RDWR);
 #endif
+            closeSocket(client->socket);
+            client->socket = kInvalidSocket;
         }
     }
 
@@ -475,8 +477,6 @@ int main(int argc, char** argv) {
 #else
             shutdown(client->socket, SHUT_RDWR);
 #endif
-            closeSocket(client->socket);
-            client->socket = kInvalidSocket;
         }
     }
     for (auto& worker : workers) {
