@@ -12,6 +12,7 @@
 #include <memory>
 #include <mutex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -124,8 +125,8 @@ void removeClient(const std::shared_ptr<Client>& client) {
         }
     }
 
-    std::cout << "[SERVER] " << client->name << " disconnected ("
-              << playerCount() << '/' << "players).\n";
+    std::cout << "[SERVER] " << client->name << " disconnected. "
+              << playerCount() << " players online.\n";
     broadcast("PLAYER_LEFT " + std::to_string(client->id) + "\n");
 }
 
@@ -194,7 +195,6 @@ void clientLoop(const std::shared_ptr<Client>& client, const Config& config) {
 
             if (command == "PING") {
                 if (!sendAll(client, "PONG\n")) {
-                    g_running.load();
                     break;
                 }
             } else if (command == "CHAT") {
