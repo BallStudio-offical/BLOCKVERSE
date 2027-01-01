@@ -4,11 +4,13 @@
 #include "blockverse/math/Vec3.hpp"
 #include "blockverse/scene/Component.hpp"
 #include "blockverse/scene/Scene.hpp"
+#include "blockverse/scene/SceneSerializer.hpp"
 
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <numbers>
+#include <sstream>
 #include <string_view>
 
 namespace {
@@ -98,6 +100,52 @@ int main() {
 
     scene.clear();
     expect(scene.entityCount() == 0, "Scene clears all entities");
+
+    Scene source{"World with spaces"};
+    Entity& savedEntity = source.createEntity("Player \"One\"");
+    const EntityId savedId = savedEntity.id();
+    savedEntity.setActive(false);
+    savedEntity.transform().position = {1.25F, -2.5F, 3.75F};
+    savedEntity.transform().rotation = {0.1F, 0.2F, 0.3F};
+    savedEntity.transform().scale = {2.0F, 3.0F, 4.0F};
+
+    std::stringstream serialized;
+    std::string serializationError;
+    expect(SceneSerializer::save(source, serialized, &serializationError),
+           "Scene serializer saves a scene");
+
+    Scene restored{"Before Load"};
+    expect(SceneSerializer::load(restored, serialized, &serializationError),
+           "Scene serializer loads a scene");
+    expect(restored.name() == "World with spaces", "Scene serializer restores scene name");
+    const Entity* restoredEntity = restored.findEntity(savedId);
+    expect(restoredEntity != nullptr, "Scene serializer preserves entity IDs");
+    expect(restoredEntity != nullptr && restoredEntity->name() == "Player \"One\"",
+           "Scene serializer preserves quoted entity names");
+    expect(restoredEntity != nullptr && !restoredEntity->isActive(),
+           "Scene serializer preserves active state");
+    expect(restoredEntity != nullptr &&
+               restoredEntity->transform().position == Vec3{1.25F, -2.5F, 3.75F},
+           "Scene serializer preserves position");
+    expect(restoredEntity != nullptr &&
+               restoredEntity->transform().scale == Vec3{2.0F, 3.0F, 4.0F},
+           "Scene serializer preserves scale");
+    Entity& nextEntity = restored.createEntity("After Load");
+    expect(nextEntity.id() > savedId, "Scene serializer restores the next entity ID");
+
+    Scene unsupported{"Unsupported"};
+    unsupported.createEntity("With Component").addComponent<HealthComponent>(50);
+    std::stringstream unsupportedOutput;
+    expect(!SceneSerializer::save(unsupported, unsupportedOutput, &serializationError),
+           "Scene serializer refuses unsupported component data");
+
+    std::stringstream malformed{
+        "BLOCKVERSE_SCENE 1\nSCENE \"Broken\"\nENTITY 7 1 \"Bad\"\nTRANSFORM invalid\n"};
+    const std::string preservedName = restored.name();
+    expect(!SceneSerializer::load(restored, malformed, &serializationError),
+           "Scene serializer rejects malformed input");
+    expect(restored.name() == preservedName,
+           "Failed scene loading leaves the destination unchanged");
 
     if (failures != 0) {
         std::cerr << failures << " test(s) failed.\n";
