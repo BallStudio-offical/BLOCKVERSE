@@ -1,20 +1,24 @@
 #include "blockverse/scene/SceneSerializer.hpp"
 
+#include "blockverse/scene/ComponentRegistry.hpp"
 #include "blockverse/scene/Scene.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <iomanip>
 #include <limits>
 #include <ostream>
+#include <sstream>
 #include <string>
+#include <system_error>
 #include <unordered_set>
 #include <utility>
 
 namespace blockverse {
 namespace {
-constexpr unsigned int kSceneFormatVersion = 1;
+constexpr unsigned int kCurrentSceneFormatVersion = 2;
 
 bool fail(std::string* error, const std::string& message) {
     if (error != nullptr) {
@@ -32,35 +36,58 @@ bool isFinite(const Transform& transform) {
 } // namespace
 
 bool SceneSerializer::save(const Scene& scene, std::ostream& output, std::string* error) {
+    std::ostringstream buffer;
+    buffer << std::setprecision(std::numeric_limits<float>::max_digits10);
+    buffer << "BLOCKVERSE_SCENE " << kCurrentSceneFormatVersion << '\n';
+    buffer << "SCENE " << std::quoted(scene.name_) << '\n';
+
+    const ComponentRegistry& registry = ComponentRegistry::instance();
+
     for (const Entity& entity : scene.entities_) {
-        if (entity.componentCount() != 0) {
-            return fail(error, "Scene contains components; this format version cannot serialize them yet.");
-        }
         if (!isFinite(entity.transform())) {
             return fail(error, "Scene contains a non-finite transform.");
         }
-    }
 
-    const std::streamsize previousPrecision = output.precision();
-    output << std::setprecision(std::numeric_limits<float>::max_digits10);
-    output << "BLOCKVERSE_SCENE " << kSceneFormatVersion << '\n';
-    output << "SCENE " << std::quoted(scene.name_) << '\n';
-
-    for (const Entity& entity : scene.entities_) {
         const Transform& transform = entity.transform();
-        output << "ENTITY " << entity.id() << ' '
+        buffer << "ENTITY " << entity.id() << ' '
                << (entity.isActive() ? 1 : 0) << ' '
                << std::quoted(entity.name()) << '\n';
-        output << "TRANSFORM "
+        buffer << "TRANSFORM "
                << transform.position.x << ' ' << transform.position.y << ' ' << transform.position.z << ' '
                << transform.rotation.x << ' ' << transform.rotation.y << ' ' << transform.rotation.z << ' '
                << transform.scale.x << ' ' << transform.scale.y << ' ' << transform.scale.z << '\n';
-        output << "END_ENTITY\n";
+
+        for (const auto& component : entity.components()) {
+            const std::string typeId{component->typeId()};
+            if (typeId.empty()) {
+                return fail(error, "A component has an empty stable type ID.");
+            }
+            if (!registry.isRegistered(typeId)) {
+                return fail(error, "Component type is not registered: " + typeId);
+            }
+
+            std::ostringstream payload;
+            std::string componentError;
+            if (!component->serialize(payload, &componentError) || !payload) {
+                const std::string reason = componentError.empty()
+                    ? "component serialization failed"
+                    : componentError;
+                return fail(error, "Unable to serialize component " + typeId + ": " + reason);
+            }
+
+            buffer << "COMPONENT " << std::quoted(typeId) << ' '
+                   << std::quoted(payload.str()) << '\n';
+        }
+
+        buffer << "END_ENTITY\n";
     }
 
-    output << "END_SCENE\n";
-    output.precision(previousPrecision);
+    buffer << "END_SCENE\n";
+    if (!buffer) {
+        return fail(error, "Failed while preparing scene data.");
+    }
 
+    output << buffer.str();
     if (!output) {
         return fail(error, "Failed while writing scene data.");
     }
@@ -76,7 +103,7 @@ bool SceneSerializer::load(Scene& scene, std::istream& input, std::string* error
     if (!(input >> token >> version) || token != "BLOCKVERSE_SCENE") {
         return fail(error, "Invalid scene header.");
     }
-    if (version != kSceneFormatVersion) {
+    if (version != 1 && version != kCurrentSceneFormatVersion) {
         return fail(error, "Unsupported scene format version.");
     }
 
@@ -87,6 +114,7 @@ bool SceneSerializer::load(Scene& scene, std::istream& input, std::string* error
 
     Scene candidate{std::move(sceneName)};
     std::unordered_set<EntityId> seenIds;
+    const ComponentRegistry& registry = ComponentRegistry::instance();
     bool foundEnd = false;
 
     while (input >> token) {
@@ -98,13 +126,19 @@ bool SceneSerializer::load(Scene& scene, std::istream& input, std::string* error
             return fail(error, "Expected ENTITY or END_SCENE.");
         }
 
-        EntityId id = 0;
+        std::string idText;
         int active = 0;
         std::string entityName;
-        if (!(input >> id >> active >> std::quoted(entityName))) {
+        if (!(input >> idText >> active >> std::quoted(entityName))) {
             return fail(error, "Invalid entity declaration.");
         }
-        if (id == 0 || id == std::numeric_limits<EntityId>::max()) {
+
+        EntityId id = 0;
+        const auto conversion = std::from_chars(
+            idText.data(), idText.data() + idText.size(), id);
+        if (conversion.ec != std::errc{} ||
+            conversion.ptr != idText.data() + idText.size() ||
+            id == 0 || id == std::numeric_limits<EntityId>::max()) {
             return fail(error, "Entity ID is outside the supported range.");
         }
         if (active != 0 && active != 1) {
@@ -128,14 +162,55 @@ bool SceneSerializer::load(Scene& scene, std::istream& input, std::string* error
             return fail(error, "Transform contains a non-finite number.");
         }
 
-        if (!(input >> token) || token != "END_ENTITY") {
-            return fail(error, "Missing END_ENTITY record.");
-        }
-
         Entity& entity = candidate.entities_.emplace_back(id, std::move(entityName));
         entity.setActive(active == 1);
         entity.transform() = transform;
         candidate.nextEntityId_ = std::max(candidate.nextEntityId_, id + 1);
+
+        bool foundEntityEnd = false;
+        while (input >> token) {
+            if (token == "END_ENTITY") {
+                foundEntityEnd = true;
+                break;
+            }
+            if (token != "COMPONENT") {
+                return fail(error, "Expected COMPONENT or END_ENTITY.");
+            }
+            if (version < 2) {
+                return fail(error, "Component records are not supported in scene format version 1.");
+            }
+
+            std::string componentType;
+            std::string payloadText;
+            if (!(input >> std::quoted(componentType) >> std::quoted(payloadText))) {
+                return fail(error, "Invalid component record.");
+            }
+
+            std::string componentError;
+            std::unique_ptr<Component> component = registry.create(componentType, &componentError);
+            if (!component) {
+                return fail(error, "Unable to create component " + componentType + ": " + componentError);
+            }
+
+            std::istringstream payload{payloadText};
+            if (!component->deserialize(payload, &componentError)) {
+                const std::string reason = componentError.empty()
+                    ? "component payload is invalid"
+                    : componentError;
+                return fail(error, "Unable to deserialize component " + componentType + ": " + reason);
+            }
+
+            std::string trailingPayload;
+            if (payload >> trailingPayload) {
+                return fail(error, "Component payload contains unexpected trailing data: " + componentType);
+            }
+
+            entity.addComponent(std::move(component));
+        }
+
+        if (!foundEntityEnd) {
+            return fail(error, "Entity ended before END_ENTITY.");
+        }
     }
 
     if (!foundEnd) {
@@ -144,6 +219,9 @@ bool SceneSerializer::load(Scene& scene, std::istream& input, std::string* error
 
     if (input >> token) {
         return fail(error, "Unexpected data after END_SCENE.");
+    }
+    if (input.bad()) {
+        return fail(error, "Failed while reading scene data.");
     }
 
     scene = std::move(candidate);
